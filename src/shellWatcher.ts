@@ -71,6 +71,11 @@ interface Track {
   /** When the wide search for its task id last ran. */
   searchedAt?: number;
   endedAt?: number;
+  /**
+   * When the output file last grew: its mtime, not the read time, so a window reload that reads
+   * the whole file again does not make an old silence look fresh.
+   */
+  lastOutputAt?: number;
   gone: boolean;
 }
 
@@ -274,6 +279,7 @@ export class ShellWatcher {
             : 'failed',
       exitCode: track.exitCode,
       endedAt: track.endedAt,
+      lastOutputAt: track.lastOutputAt ?? entry.startedAt,
       lines: tailLines(track.tail),
       readable: !unreadable
     };
@@ -397,8 +403,11 @@ export class ShellWatcher {
     const file = track.file;
     if (!file) return;
     let size: number;
+    let mtime: number;
     try {
-      size = fs.statSync(file).size;
+      const stat = fs.statSync(file);
+      size = stat.size;
+      mtime = stat.mtimeMs;
     } catch {
       // Claude Code deletes a foreground call's file when it ends; a background file that goes
       // keeps what was read and ends the chip without an exit code
@@ -427,6 +436,7 @@ export class ShellWatcher {
     // Offsets are bytes (`.claude/rules/host.md`); the tail is text, cut by characters
     const skipped = start > track.offset;
     track.offset = size;
+    track.lastOutputAt = mtime;
     const fresh = buffer.toString('utf8');
     track.tail = (skipped ? fresh : track.tail + fresh).slice(-TAIL_BYTES);
     const exit = EXIT_MARK.exec(track.tail);

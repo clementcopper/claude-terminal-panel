@@ -384,6 +384,8 @@ export interface ShellRun {
   state: 'running' | 'done' | 'failed';
   exitCode?: number;
   endedAt?: number;
+  /** When the output last grew (the file's mtime); `startedAt` before any output. */
+  lastOutputAt: number;
   lines: string[];
   /** False once a call ran for a while and its output file was never found. */
   readable: boolean;

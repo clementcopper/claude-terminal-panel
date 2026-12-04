@@ -8,6 +8,9 @@
  * shows `exit 3` and an ×, whose click posts `dismissShell` and drops the chip; a call that feeds a
  * running progress list gets no chip of its own and its output shows in the opened list chip,
  * and stays there after the call is gone. Red before the change: no `shells` handler.
+ * Silence (2026-12-04): a call quiet past `SILENCE_AFTER_MS` says `no output for …` in its cursor
+ * row, counting with the clock, in its own chip and in its list's, without moving a scrolled-up
+ * box. Red on c61497d: five checks.
  */
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -203,6 +206,49 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const fewer = await show([shell({ lines: ['only one'] })]);
   check('box keeps its height with fewer lines', fewer.outH, open.outH);
 
+  // Silence (Daniel, 2026-12-04, `Sessions/Stille-Auftrag.md`): beside the cursor, how long a
+  // running call has been quiet; in the cursor's own row, so the content never grows
+  const box = (expr) => evaluate(`(o => o ? ${expr} : null)(document.querySelector('.shell-out'))`);
+  const note = "(n => n ? n.textContent : null)(o.querySelector('.shell-silence'))";
+  const lines = shell().lines;
+  await show([shell({ lines, lastOutputAt: Date.now() - 2000 })]);
+  check('quiet 2 s: no note', await box(note), null);
+  const height = await box('o.scrollHeight');
+  const rowCount = await box("o.querySelectorAll('.shell-line').length");
+  await show([shell({ lines, lastOutputAt: Date.now() - 75_000 })]);
+  check('quiet 75 s: note', await box(note), 'no output for 1:15');
+  check(
+    'note: in the cursor row',
+    await box(
+      "!!o.querySelector('.shell-silence').closest('.shell-line').querySelector('.shell-cursor')"
+    ),
+    true
+  );
+  check(
+    'note: no new row, content height unchanged',
+    [await box("o.querySelectorAll('.shell-line').length"), await box('o.scrollHeight')],
+    [rowCount, height]
+  );
+  await sleep(1200);
+  check('note: counts on with the clock', /^no output for 1:1[67]$/.test(await box(note)), true);
+  await show([shell({ lines, lastOutputAt: Date.now() - 9_000 })]);
+  await box('(o.scrollTop = 0)');
+  check('scrolled up, still under the bound: no note', await box(note), null);
+  await sleep(1600);
+  check(
+    'note appears on the tick: scroll position kept',
+    [await box(note), await box('o.scrollTop')],
+    ['no output for 10 s', 0]
+  );
+  await show([shell({ lines: [...lines, 'line 12'], lastOutputAt: Date.now() })]);
+  check('new output: note gone', await box(note), null);
+  check(
+    'ended: no note',
+    (await show([shell({ state: 'done', endedAt: t0, lastOutputAt: t0 - 60_000 })])).cursor ||
+      (await box(note)) !== null,
+    false
+  );
+
   const failed = await show([shell({ state: 'failed', exitCode: 3, endedAt: t0 })]);
   check('failed: exit code in the head', failed.exit, 'exit 3');
   check('failed: ×, no cursor', [failed.close, failed.cursor], [true, false]);
@@ -229,13 +275,23 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     background: false,
     state: 'running',
     lines: ['start a'],
-    readable: true
+    readable: true,
+    lastOutputAt: Date.now() - 30_000
   };
   const linked = await show([fg], [list]);
   check('feeding call: no own chip', linked.shellChips, 0);
   check('folded list: no output', linked.inList, false);
   await click('.progress-chip .progress-toggle');
   check('opened list: output inside', (await evaluate('window.__read()')).inList, true);
+  check(
+    'opened list: its quiet call says so too',
+    /^no output for 3\d s$/.test(
+      await evaluate(
+        "(n => n ? n.textContent : '')(document.querySelector('.progress-chip:not(.shell-chip) .shell-silence'))"
+      )
+    ),
+    true
+  );
   const after = await show([]);
   check(
     'call gone: command and output stay in the list',

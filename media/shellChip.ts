@@ -15,6 +15,13 @@ import type { ShellRun } from './types';
 /** The output box is this many lines high (`styles.css`), so a growing output never moves the terminal. */
 export const OUTPUT_ROWS = 8;
 
+/**
+ * After this long without output a running call says so beside its cursor (Daniel, 2026-12-04,
+ * `Sessions/Stille-Auftrag.md`): a script that writes every few minutes otherwise looks frozen.
+ * A first draft; Daniel sets the number on the picture.
+ */
+export const SILENCE_AFTER_MS = 10_000;
+
 /** Where the person left an output box, by `data-out-key`; a rebuild of the bar puts it back. */
 export interface OutputScroll {
   top: number;
@@ -127,7 +134,8 @@ export function buildShellOutput(
   running: boolean,
   readable = true,
   command?: string,
-  outKey?: string
+  outKey?: string,
+  lastOutputAt?: number
 ): HTMLElement {
   const box = document.createElement('div');
   box.className = 'shell-out';
@@ -141,11 +149,36 @@ export function buildShellOutput(
   for (const line of lines) box.appendChild(ansiLine(line));
   if (running) {
     const last = document.createElement('div');
-    last.className = 'shell-line';
+    last.className = 'shell-line shell-cursor-line';
     last.appendChild(span('shell-cursor'));
     box.appendChild(last);
+    if (lastOutputAt !== undefined) {
+      box.dataset.lastOutput = String(lastOutputAt);
+      tickSilence(box, Date.now());
+    }
   }
   return box;
+}
+
+/**
+ * The silence note in the cursor's row of a running box: on the line that is there anyway, so it
+ * never changes the box's content height and the scroll position stays where the person left it.
+ * Never part of the output lines.
+ */
+export function tickSilence(box: HTMLElement, now: number): void {
+  const row = box.querySelector('.shell-cursor-line');
+  const since = Number(box.dataset.lastOutput);
+  if (!row || !Number.isFinite(since)) return;
+  let note = row.querySelector<HTMLElement>('.shell-silence');
+  if (now - since < SILENCE_AFTER_MS) {
+    note?.remove();
+    return;
+  }
+  if (!note) {
+    note = span('shell-silence');
+    row.appendChild(note);
+  }
+  note.textContent = `no output for ${formatDuration(now - since)}`;
 }
 
 function headTime(run: ShellRun, now: number): string {
@@ -199,7 +232,14 @@ export function buildShellChip(
   chip.appendChild(head);
   if (expanded)
     chip.appendChild(
-      buildShellOutput(run.lines, run.state === 'running', run.readable, run.command, outKey)
+      buildShellOutput(
+        run.lines,
+        run.state === 'running',
+        run.readable,
+        run.command,
+        outKey,
+        run.lastOutputAt
+      )
     );
   return chip;
 }

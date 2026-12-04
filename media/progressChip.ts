@@ -109,7 +109,13 @@ export function buildProgressChip(
   expanded = false,
   onToggle: (listId: string) => void = () => undefined,
   /** The output of the Bash call that writes this list, shown under the foot when open. */
-  output?: { lines: string[]; running: boolean; readable: boolean; command?: string },
+  output?: {
+    lines: string[];
+    running: boolean;
+    readable: boolean;
+    command?: string;
+    lastOutputAt?: number;
+  },
   outKey?: string
 ): HTMLElement {
   const now = Date.now();
@@ -191,7 +197,14 @@ export function buildProgressChip(
   chip.append(head, strip, foot);
   if (expanded && output)
     chip.appendChild(
-      buildShellOutput(output.lines, output.running, output.readable, output.command, outKey)
+      buildShellOutput(
+        output.lines,
+        output.running,
+        output.readable,
+        output.command,
+        outKey,
+        output.lastOutputAt
+      )
     );
   return chip;
 }

@@ -13,6 +13,8 @@
  * a background call finds them through the mod's `sessionIds` or, from an older mod, by task id in
  * any folder; a foreground call takes only its own process's files; `[killed]` ends a call as
  * failed. Red on d57f379: five checks, the killed call kept spinning with `[killed]` as a line.
+ * Silence (2026-12-04): `lastOutputAt` is the file's mtime, so a reload keeps an old silence old;
+ * the start before any file. Red on c61497d: three checks.
  */
 const fs = require('fs');
 const os = require('os');
@@ -207,6 +209,45 @@ const latest = (key, terminal = 't1') => {
     "cleared: foreground takes its own process's file, not another tab's",
     latest('f2', 't2').lines,
     ['mine']
+  );
+
+  // 7. silence (Daniel, 2026-12-04): when the output last grew, from the file, not the read. A
+  // file already 5 minutes quiet when the watcher first reads it (a window reload) stays 5
+  // minutes quiet; before any file the start counts; new bytes move it to now.
+  const quietFile = path.join(tasks, 'bq1.output');
+  fs.writeFileSync(quietFile, '82 runs to go\n');
+  const fiveMin = new Date(Date.now() - 300_000);
+  fs.utimesSync(quietFile, fiveMin, fiveMin);
+  const quietStart = Date.now() - 600_000;
+  const quiet = {
+    key: 'q1',
+    command: 'kern-probe',
+    startedAt: quietStart,
+    sessionId: 'sess-1',
+    background: true,
+    taskId: 'bq1'
+  };
+  const waiting = {
+    key: 'q2',
+    command: 'later',
+    startedAt: quietStart,
+    sessionId: 'sess-1',
+    background: true,
+    taskId: 'bq2'
+  };
+  watcher.update('t3', live([quiet, waiting]));
+  check(
+    'silence: a file read late keeps its own last write',
+    Math.abs(latest('q1', 't3').lastOutputAt - fiveMin.getTime()) < 1000,
+    true
+  );
+  check('silence: no file yet, the start counts', latest('q2', 't3').lastOutputAt, quietStart);
+  fs.appendFileSync(quietFile, '81 runs to go\n');
+  await sleep(700);
+  check(
+    'silence: new output moves it to now',
+    Date.now() - latest('q1', 't3').lastOutputAt < 1500,
+    true
   );
 
   watcher.dispose();

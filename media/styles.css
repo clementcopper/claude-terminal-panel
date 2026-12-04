@@ -1360,6 +1360,14 @@ body.vscode-high-contrast-light {
   font-family: var(--panel-ui-font);
 }
 
+/* How long a running call has been quiet, beside its cursor (Daniel, 2026-12-04): a note, not
+   output, so the UI font in the note grey, like "Output not readable" */
+.shell-silence {
+  margin-left: 8px;
+  color: var(--vscode-descriptionForeground, #767676);
+  font-family: var(--panel-ui-font);
+}
+
 .shell-cursor {
   display: inline-block;
   width: 6px;

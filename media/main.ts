@@ -21,7 +21,8 @@ import {
   linkedShell,
   restoreOutputScroll,
   saveOutputScroll,
-  tickShellChip
+  tickShellChip,
+  tickSilence
 } from './shellChip';
 
 // File path link provider for terminal
@@ -674,7 +675,13 @@ class StatusLineView {
    */
   private readonly listOutput = new Map<
     string,
-    { lines: string[]; running: boolean; readable: boolean; command?: string }
+    {
+      lines: string[];
+      running: boolean;
+      readable: boolean;
+      command?: string;
+      lastOutputAt?: number;
+    }
   >();
 
   /** Mirrors the setting; the extension host owns the value, this is the drawn copy. */
@@ -856,7 +863,8 @@ class StatusLineView {
           lines: run.lines,
           running: run.state === 'running' && list.state === 'running',
           readable: run.readable,
-          command: run.command
+          command: run.command,
+          lastOutputAt: run.lastOutputAt
         });
       }
       const output = this.listOutput.get(key);
@@ -953,6 +961,13 @@ class StatusLineView {
             `.shell-chip[data-shell-key="${CSS.escape(run.key)}"]`
           );
           if (chip) tickShellChip(chip, run);
+        }
+        // Every running output box, in a call's chip or in its list's, says how long it has been quiet
+        const now = Date.now();
+        for (const box of this.promptElement.querySelectorAll<HTMLElement>(
+          '.shell-out[data-last-output]'
+        )) {
+          tickSilence(box, now);
         }
       }, StatusLineView.BUSY_TICK_MS);
     } else if (!wanted && this.progressTimer !== undefined) {
