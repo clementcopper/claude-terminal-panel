@@ -1368,15 +1368,38 @@ body.vscode-high-contrast-light {
   font-family: var(--panel-ui-font);
 }
 
+/* The running call's cursor is an ASCII spinner (Daniel, 2026-12-04), in the cursor's colour;
+   one character wide, so the row and the silence note beside it keep their place */
 .shell-cursor {
   display: inline-block;
-  width: 6px;
-  height: 11px;
-  vertical-align: -2px;
-  background-color: var(
-    --vscode-terminalCursor-foreground,
-    var(--vscode-terminal-foreground, #cccccc)
-  );
+  width: 1ch;
+  color: var(--vscode-terminalCursor-foreground, var(--vscode-terminal-foreground, #cccccc));
+}
+
+.shell-cursor::before {
+  content: '|';
+  animation: shell-spin 480ms steps(1, end) infinite;
+}
+
+@keyframes shell-spin {
+  0% {
+    content: '|';
+  }
+  25% {
+    content: '/';
+  }
+  50% {
+    content: '-';
+  }
+  75% {
+    content: '\\';
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell-cursor::before {
+    animation: none;
+  }
 }
 
 .shell-command {

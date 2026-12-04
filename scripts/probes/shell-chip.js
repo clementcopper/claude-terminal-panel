@@ -201,6 +201,23 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     fs.writeFileSync(process.env.PROBE_SHOT, Buffer.from(shot.data, 'base64'));
   }
   check('open: colour code becomes a class', open.green, 1);
+  // The cursor is an ASCII spinner (Daniel, 2026-12-04): its character turns while the call runs
+  const frames = new Set();
+  for (let i = 0; i < 8; i++) {
+    frames.add(
+      await evaluate(
+        "getComputedStyle(document.querySelector('.shell-cursor'), '::before').content"
+      )
+    );
+    await frame();
+    await sleep(70);
+  }
+  check('cursor: an ASCII spinner, | / - \\ in turn', [...frames].sort(), [
+    '"-"',
+    '"/"',
+    '"\\\\"',
+    '"|"'
+  ]);
   check('open: no element from the output', open.markup, 0);
   check('open: terminal gives rows', open.rows < folded.rows, true);
   const fewer = await show([shell({ lines: ['only one'] })]);
@@ -229,16 +246,23 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     [await box("o.querySelectorAll('.shell-line').length"), await box('o.scrollHeight')],
     [rowCount, height]
   );
-  await sleep(1200);
-  check('note: counts on with the clock', /^no output for 1:1[67]$/.test(await box(note)), true);
-  await show([shell({ lines, lastOutputAt: Date.now() - 9_000 })]);
+  // Timed by the clock, not to the second: a probe step takes its own few hundred ms
+  const secs = (text) => (([, m, ss]) => Number(m) * 60 + Number(ss))(/(\d+):(\d\d)$/.exec(text));
+  const first = secs(await box(note));
+  // Headless runs timers only while frames are asked for; ask for them through the wait
+  for (let i = 0; i < 7; i++) {
+    await sleep(300);
+    await frame();
+  }
+  check('note: counts on with the clock', secs(await box(note)) - first >= 2, true);
+  await show([shell({ lines, lastOutputAt: Date.now() - 8_500 })]);
   await box('(o.scrollTop = 0)');
   check('scrolled up, still under the bound: no note', await box(note), null);
-  await sleep(1600);
+  await sleep(2600);
   check(
     'note appears on the tick: scroll position kept',
-    [await box(note), await box('o.scrollTop')],
-    ['no output for 10 s', 0]
+    [/^no output for 1[0-2] s$/.test(await box(note)), await box('o.scrollTop')],
+    [true, 0]
   );
   await show([shell({ lines: [...lines, 'line 12'], lastOutputAt: Date.now() })]);
   check('new output: note gone', await box(note), null);
