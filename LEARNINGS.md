@@ -533,11 +533,11 @@ git apply --check` sagt pro Commit, ob er noch auf `main` passt (git 2.39 kennt 
   Architektur. Danach fiel der zweite Maschinenbezug: `'172x21'` als erwartete Endgröße, hier
   misst Menlo `168x21` — die Referenz misst der Probe jetzt selbst an einer frischen Seite.
   Gegen `e630831^` rot (12 und 4 Posts, Sliver; Anker fällt auf den Prompt), auf `main` grün.
-- **Headless über CDP läuft ein `setInterval` nur, solange Frames angefordert werden.** (04.12.2026,
-  Stille-Hinweis im Prozessmonitor) Die Probe las `no output for 1:15`, wartete 2,1 s mit `sleep` und las
-  `1:16`: der Sekundentakt in `main.ts` war in der Wartezeit einmal gelaufen statt zweimal, dreimal
-  nacheinander. Im Panel zählte er richtig. Mit `Page.captureScreenshot` alle 300 ms während des Wartens
-  stieg er um 2; Prüfungen auf die exakte Sekunde fielen außerdem um eine Sekunde Probenzeit daneben.
+- **In a headless CDP page a `setInterval` runs only while frames are requested.** (04.12.2026, silence note
+  in the process monitor) The probe read `no output for 1:15`, waited 2.1 s with a bare `sleep` and read `1:16`,
+  three runs in a row: the one-second tick in `main.ts` had fired once instead of twice. In the panel it counted
+  right. With `Page.captureScreenshot` every 300 ms through the wait it rose by 2; checks to the exact second also
+  missed by the second each probe step takes, so a clock is checked by its rise.
 
 ## Statuszeile
 
