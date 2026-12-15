@@ -30,6 +30,7 @@ import { ShellWatcher } from './shellWatcher';
 import { ProgressWatcher } from './progressWatcher';
 import { EditorContextTracker } from './editorContextTracker';
 import { InterAgentRouter } from './interagent/InterAgentRouter';
+import { CodexStatusWatcher } from './codexStatus';
 import { log } from './log';
 
 /**
@@ -49,6 +50,9 @@ function bracketedPaste(text: string): string {
 export class ClaudeTerminalViewProvider
   implements vscode.WebviewViewProvider, MessageHandlerContext
 {
+  /** Between a typed line and its Enter, see `submitLine`. */
+  private static readonly ENTER_DELAY_MS = 200;
+
   private view?: vscode.WebviewView;
   private disposed = false;
   private lastCols = 80;
@@ -82,6 +86,7 @@ export class ClaudeTerminalViewProvider
 
   /** Inter-agent router for message delivery between tabs. */
   private readonly interAgentRouter: InterAgentRouter;
+  private readonly codexStatus: CodexStatusWatcher;
 
   /** How long a tab waits for the webview to report its size before starting anyway. */
   private static readonly READY_TIMEOUT_MS = 2000;
@@ -187,6 +192,13 @@ export class ClaudeTerminalViewProvider
         this.shellWatcher.update(terminalId, raw);
       }
     );
+
+    this.codexStatus = new CodexStatusWatcher((terminalId, snapshot) => {
+      if (this.configManager.getConfig().statusLine) {
+        this.postMessage({ type: 'statusLine', id: terminalId, data: snapshot });
+      }
+      this.checkContextThreshold(terminalId, snapshot);
+    });
 
     // After the status line watcher: it creates the window folder the lists live in.
     this.progressWatcher = new ProgressWatcher((terminalId, lists) => {
@@ -311,7 +323,7 @@ export class ClaudeTerminalViewProvider
         name: tab.name,
         awaitingStart: false
       });
-      const snapshot = this.statusLineWatcher.get(tab.id);
+      const snapshot = this.statusLineWatcher.get(tab.id) ?? this.codexStatus.get(tab.id);
       if (snapshot) {
         this.postMessage({ type: 'statusLine', id: tab.id, data: snapshot });
       } else {
@@ -777,6 +789,7 @@ export class ClaudeTerminalViewProvider
   /** The process behind a tab is gone or being replaced: its live file says nothing anymore. */
   private forgetLive(terminalId: string): void {
     this.statusLineWatcher.removeLive(terminalId);
+    this.codexStatus.forget(terminalId);
     this.liveTabs.delete(terminalId);
     this.lastInputAt.delete(terminalId);
   }
@@ -955,6 +968,10 @@ export class ClaudeTerminalViewProvider
       rows: this.lastRows,
       ts: Date.now()
     });
+    const pid = this.ptyManager.pidOf(terminalId);
+    if (instance.engine === 'codex' && pid !== undefined) {
+      this.codexStatus.track(terminalId, pid, instance.cwd ?? '');
+    }
   }
 
   // --- Group Management (Public API) ---
@@ -1187,6 +1204,7 @@ export class ClaudeTerminalViewProvider
     this.lastInputAt.delete(terminalId);
     this.promptDetector.removeTerminal(terminalId);
     this.statusLineWatcher.removeTerminal(terminalId);
+    this.codexStatus.forget(terminalId);
     this.progressWatcher.removeTerminal(terminalId);
     this.shellWatcher.removeTerminal(terminalId);
     this.thresholdNotified.delete(terminalId);
@@ -1459,6 +1477,7 @@ export class ClaudeTerminalViewProvider
     this.promptDetector.dispose();
     this.modelLimitsPoll.dispose();
     this.statusLineWatcher.dispose();
+    this.codexStatus.dispose();
     this.progressWatcher.dispose();
     this.shellWatcher.dispose();
     this.editorTracker.dispose();
@@ -1530,14 +1549,25 @@ export class ClaudeTerminalViewProvider
         // Straight into the tab that raised it, which is not necessarily the active one.
         // `\r` is Enter, the same way autoRun submits its command.
         if (this.ptyManager.isRunning(terminalId)) {
-          this.ptyManager.write(terminalId, '/clear\r');
+          this.submitLine(terminalId, '/clear');
         }
         this.promptDetector.onUserInput(terminalId);
       });
   }
 
+  /**
+   * Types a line and presses Enter, as two writes. Codex takes text and `\r` arriving together for
+   * a paste and leaves the line standing in its input (measured, 0.177.4).
+   */
+  private submitLine(terminalId: string, text: string): void {
+    this.ptyManager.write(terminalId, text);
+    setTimeout(() => {
+      if (this.ptyManager.isRunning(terminalId)) this.ptyManager.write(terminalId, '\r');
+    }, ClaudeTerminalViewProvider.ENTER_DELAY_MS);
+  }
+
   private sendInitialStatusLine(terminalId: string, cwd: string | undefined): void {
-    // Only Claude tabs have a status line; a tab of another CLI must not inherit a stale
+    // The memory holds Claude's sessions; a tab of another CLI must not inherit a stale
     // remembered snapshot from a previous Claude session in the same directory.
     if (this.stateManager.get(terminalId)?.engine !== 'claude') {
       return;

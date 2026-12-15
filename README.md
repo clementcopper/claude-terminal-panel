@@ -25,7 +25,7 @@ tabs that remember which engine they belong to.
 - **Per-engine accent colours** — a Claude tab is Anthropic orange, an OpenCode tab violet, a Codex tab
   green, so the current engine reads at a glance.
 - **Multi-tab sessions** — several terminals at once, with keyboard shortcuts to hop between them.
-- **Native status line** (Claude tabs) — model, effort, context usage, rate limits and working
+- **Native status line** (Claude and Codex tabs) — model, effort, context usage, rate limits and working
   directory rendered at the bottom edge as a real row instead of text in the scrollback.
 - **Context threshold** — click the context ring in the status line to set the percentage; past
   it the ring turns red and warns once, offering `/clear` in that tab.
@@ -59,8 +59,8 @@ tabs that remember which engine they belong to.
 | Codex       | `codex`    | `npm install -g @openai/codex`             |
 
 All engines share the panel's terminal behaviour — PTY spawning, multi-tab sessions, prompt
-notifications, custom-command tabs. The native status line is
-Claude-specific. Resume and Continue work for Claude and Codex; OpenCode keeps its sessions under
+notifications, custom-command tabs. The native status line
+works for Claude and Codex. Resume and Continue work for Claude and Codex; OpenCode keeps its sessions under
 `/sessions` and gets live light/dark theme switching.
 
 ## Usage

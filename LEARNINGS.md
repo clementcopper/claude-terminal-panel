@@ -439,6 +439,15 @@ code 129]` (128 + SIGHUP, der Kill selbst) in der frisch gestarteten Sitzung —
   ends the server but not the updater.
 - **Cancelling Codex's session list is not an error.** Esc opens a new session, Ctrl+C exits with 0, so the recovery
   plan Claude's picker needs (exit 1) is armed for Claude only.
+- **Codex's session file carries everything the status row needs.** `~/.codex/sessions/<y>/<m>/<d>/rollout-…-<thread>.jsonl`
+  gets a `token_count` per model request: `last_token_usage.total_tokens` is the context, `total_token_usage` the whole
+  session's sum, and `rate_limits` names its windows only by `window_minutes` (Free: one of 43200). Which thread a tab
+  shows comes from `lsof -p <pid>`: the process holds `thread-writer-locks/<thread>.lock` from the first second, the
+  rollout only after the first prompt. `/clear` opens a second lock and keeps the first, so „the open thread" is the
+  one with the latest sign of life, not the only one; my first version waited for the file and showed the old context
+  until the next prompt.
+- **Text and `\r` in one write do not submit in Codex.** It takes the burst for a paste and leaves `/clear` standing in
+  the input; the next prompt's Enter then sent both. Two writes 200 ms apart work (`submitLine`). Claude takes either.
 - **`codex sandbox -P <profile> -C <dir> -- <cmd>` tests a permission profile without a login or tokens.** A folder
   denied in the profile opens again when it is the working directory, because the workspace root is the more specific
   entry; a deny at the same path or a `**/*.ext` glob holds there too.

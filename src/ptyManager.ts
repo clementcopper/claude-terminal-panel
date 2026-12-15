@@ -526,6 +526,11 @@ export class PtyManager {
     return this.ptys.has(terminalId);
   }
 
+  /** The CLI's own process: `directMode` spawns it without a shell in between. */
+  pidOf(terminalId: string): number | undefined {
+    return this.ptys.get(terminalId)?.pid;
+  }
+
   write(terminalId: string, data: string): void {
     const pty = this.ptys.get(terminalId);
     if (!pty) {

@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `--no-daemon`, so it ends with its tab. Name, accent and session
   arguments of every CLI now sit in one table, `ENGINES` in `src/types.ts`. `npm run probe` gains
   `engine-sessions.js`.
+- **The status row in Codex tabs.** Model, effort, context ring, limits and directory, read from the
+  session file Codex writes (`src/codexStatus.ts`), live per request and empty again after `/clear`.
+  A limit window that is not a week names itself: Free has one of 30 days, shown as `Month`. Codex's
+  limits never mix with Claude's shared ones. No `Comp` ring yet. `npm run probe` gains
+  `codex-status.js`.
 
 - **The status row is live inside a turn.** A Claude Code mod (`resources/mods/panel-bridge/`,
   loaded through `CLAUDE_CODE_PLUGIN_DIRS`) writes `<tab id>.live.json` on every model request,

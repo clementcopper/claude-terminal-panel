@@ -1175,7 +1175,7 @@ class StatusLineView {
     button.className = 'status-stop';
     button.type = 'button';
     button.dataset.tooltip =
-      'Stop the current turn (same as Escape). Claude keeps the work done so far.';
+      'Stop the current turn (same as Escape). The work done so far is kept.';
     // The tooltip is a div elsewhere on the page, so the button still needs its own name
     button.setAttribute('aria-label', 'Stop the current turn');
 
@@ -1438,7 +1438,11 @@ class StatusLineView {
       const percent = Math.round(snapshot.weekPercent);
       const level = StatusLineView.ringLevel(snapshot.weekPercent / 100);
       // A model with its own weekly window (Fable) shows that one; the tooltip says whose it is.
-      const bucket = snapshot.weekScope ? `${snapshot.weekScope} weekly limit` : 'Weekly limit';
+      const bucket = snapshot.weekLabel
+        ? `${snapshot.weekLabel}ly limit`
+        : snapshot.weekScope
+          ? `${snapshot.weekScope} weekly limit`
+          : 'Weekly limit';
       const tooltip = [
         snapshot.weekResetsAt ? `${bucket} resets on ${snapshot.weekResetsAt}` : '',
         weekSpent ? `${bucket} spent — turns run on usage credits` : '',
@@ -1453,7 +1457,7 @@ class StatusLineView {
           'week',
           this.buildRing(snapshot.weekPercent / 100, `${String(percent)}%`, level),
           // Always "Week": the model name sits in the same row, so the label need not repeat it.
-          'Week',
+          snapshot.weekLabel ?? 'Week',
           snapshot.weekResetsAt ?? '',
           tooltip.length > 0 ? tooltip : undefined
         )

@@ -48,6 +48,8 @@ export interface StatusLineSnapshot {
   weekScope?: string;
   /** The account-wide weekly percentage `weekPercent` replaced; only set with `weekScope`. */
   weekAllPercent?: number;
+  /** Names the week ring when the window is not a week. */
+  weekLabel?: string;
   compacted?: number;
   compactBudget?: number;
   compactAuto?: number;
