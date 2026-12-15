@@ -36,13 +36,13 @@ export function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('claudeTerminal.newTabContinue', () => {
-      void terminalProvider?.createTerminalWithSessionFlag('--continue');
+      void terminalProvider?.createTerminalWithSessionFlag('continue');
     })
   );
 
   context.subscriptions.push(
     vscode.commands.registerCommand('claudeTerminal.newTabResume', () => {
-      void terminalProvider?.createTerminalWithSessionFlag('--resume');
+      void terminalProvider?.createTerminalWithSessionFlag('resume');
     })
   );
 

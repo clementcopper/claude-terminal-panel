@@ -11,6 +11,9 @@ declare global {
   function acquireVsCodeApi(): VSCodeAPI;
 }
 
+/** Mirrors `Engine` in src/types.ts. */
+export type Engine = 'claude' | 'opencode' | 'codex';
+
 // Tab information
 export interface TabInfo {
   id: string;
@@ -19,7 +22,7 @@ export interface TabInfo {
   accentColor?: string;
   isWaitingForInput?: boolean;
   cwd?: string;
-  engine: 'claude' | 'opencode';
+  engine: Engine;
 }
 
 /**
@@ -108,7 +111,7 @@ export interface GroupInfo {
   cwd: string;
   terminalCount: number;
   hasWaitingTerminal: boolean;
-  engine: 'claude' | 'opencode';
+  engine: Engine;
   accentColor?: string;
 }
 

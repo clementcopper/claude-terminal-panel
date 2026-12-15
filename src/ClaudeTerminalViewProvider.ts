@@ -16,11 +16,12 @@ import type {
   EditorContext,
   StatusLineSnapshot,
   Engine,
+  EngineSpec,
   PersistedGroup,
   PersistedLayout,
   DroppedFile
 } from './types';
-import { ENGINE_ACCENT_COLORS } from './types';
+import { ENGINES, isEngine } from './types';
 import { readPasteboard } from './clipboardPaste';
 import { startModelLimitsPoll } from './usageLimits';
 import { PromptDetector, type PromptDetectorConfig } from './promptDetector';
@@ -879,7 +880,7 @@ export class ClaudeTerminalViewProvider
   }
 
   /**
-   * The one body behind `createTerminal` and `createTerminalWithCommand`: they differed in a
+   * The one body behind `createTerminal` and `createTerminalWithSessionFlag`: they differed in a
    * config override and a log line, and the copy had already lost its `persistLayout()`.
    */
   private async openTerminal(
@@ -1101,21 +1102,26 @@ export class ClaudeTerminalViewProvider
   }
 
   /**
-   * QuickPick behind the group bar's `+`: Claude Code or OpenCode. Asked once per group, and it
+   * QuickPick behind the group bar's `+`: which CLI the new group runs. Asked once per group, and it
    * fixes that group's CLI, name and accent — every terminal opened in it runs the same one.
    */
   private async promptForEngine(): Promise<Engine | undefined> {
     const config = this.configManager.getConfig();
     const items = [
       {
-        label: '$(comment-discussion) Claude Code',
+        label: ENGINES.claude.menuLabel,
         description: `Run: ${[config.command, ...config.args].join(' ')}`,
         engine: 'claude' as const
       },
       {
-        label: '$(terminal-bash) OpenCode',
+        label: ENGINES.opencode.menuLabel,
         description: `Run: ${config.opencodeCommand}`,
         engine: 'opencode' as const
+      },
+      {
+        label: ENGINES.codex.menuLabel,
+        description: `Run: ${config.codexCommand}`,
+        engine: 'codex' as const
       }
     ];
 
@@ -1128,51 +1134,35 @@ export class ClaudeTerminalViewProvider
   }
 
   /**
-   * Opens a tab running a specific command line rather than the engine's configured one.
-   *
-   * Only `createTerminalWithSessionFlag` reaches this now — the hand-typed custom command it was
-   * also built for is gone, together with the rule it could break: a group runs one CLI, and a
-   * freely typed command was the last way to put the other one inside it.
-   */
-  private async createTerminalWithCommand(
-    command: string,
-    args: string[]
-  ): Promise<string | undefined> {
-    // Still derived rather than assumed: the caller passes the configured Claude command, which
-    // the user may have pointed somewhere else.
-    const engine: Engine =
-      nodePath.basename(command).replace(/\.(exe|cmd|bat)$/i, '') === 'claude'
-        ? 'claude'
-        : 'opencode';
-    return this.openTerminal(engine, false, { command, args });
-  }
-
-  /**
    * Opens a tab that resumes earlier work instead of starting a fresh conversation.
    * Session history is stored per working directory, so the resulting list depends on
    * the tab's cwd — which the tab tooltip shows.
    *
-   * `--resume`/`--continue` are Claude-specific flags; OpenCode has its own session flow
-   * under `/sessions`, so this is only wired to the Claude engine.
+   * The tab runs the active group's CLI, with that CLI's own arguments for it. OpenCode has none
+   * — its session flow sits under `/sessions` — and a tab of another CLI has no business in its
+   * group, so there the command is refused rather than breaking the group's one-CLI rule.
    */
   public async createTerminalWithSessionFlag(
-    flag: '--continue' | '--resume'
+    mode: 'resume' | 'continue'
   ): Promise<string | undefined> {
-    const engine: Engine = 'claude';
-    // These flags are Claude-only, so the tab would be a Claude tab — and a Claude tab has no
-    // business in an OpenCode group. Refuse rather than break the group's one-CLI rule.
     const group = this.stateManager.getActiveGroup();
-    if (group && group.engine !== engine) {
+    const engine = group?.engine ?? 'claude';
+    const session = ENGINES[engine].session;
+    if (!session) {
+      const label = ENGINES[engine].label;
       void vscode.window.showInformationMessage(
-        `Claude Terminal: ${flag} is Claude Code only, and “${group.name}” is an OpenCode tab group. Open a Claude tab group first.`
+        `Claude Terminal: ${label} cannot ${mode} a session from the command line, and “${group?.name ?? label}” is an ${label} tab group. Use /sessions inside the tab.`
       );
       return undefined;
     }
     const config = this.engineConfig(engine);
-    const id = await this.createTerminalWithCommand(config.command, [...config.args, flag]);
+    const id = await this.openTerminal(engine, false, {
+      command: config.command,
+      args: [...config.args, ...session[mode]]
+    });
     // Cancelling the picker in a tab that was opened for it leaves nothing to go back to — the tab
     // is new. It carries on with a plain session rather than dying on `[Process exited with code 1]`.
-    if (id && flag === '--resume') {
+    if (id && mode === 'resume') {
       this.exitRecovery.set(id, [
         { args: [], note: '[Resume cancelled — starting a new session]' }
       ]);
@@ -1319,27 +1309,33 @@ export class ClaudeTerminalViewProvider
   }
 
   /**
-   * Respawns the active tab with `--resume`, so Claude offers the session list for the
-   * tab's own directory instead of starting a fresh conversation. No new tab.
+   * Respawns the active tab on its CLI's session list for the tab's own directory instead of
+   * starting a fresh conversation. No new tab.
    */
   public resumeActiveTerminal(): void {
     const activeId = this.stateManager.getActiveId();
-    // Only a Claude tab reaches the picker at all: `respawnTerminal` drops the session flags on an
-    // OpenCode tab, so there the resume is a plain restart with nothing to recover from.
-    if (activeId && (this.stateManager.get(activeId)?.engine ?? 'claude') === 'claude') {
+    const session = this.sessionArgs(activeId);
+    // Without a picker (OpenCode) the resume is a plain restart with nothing to recover from.
+    if (activeId && session) {
       this.exitRecovery.set(activeId, [
-        { args: ['--continue'], note: "[Resume cancelled — reopening the tab's last session]" },
+        { args: session.continue, note: "[Resume cancelled — reopening the tab's last session]" },
         { args: [], note: '[No session to return to — starting a new one]' }
       ]);
     }
-    this.respawnActive(['--resume']);
+    this.respawnActive(session?.resume ?? []);
   }
 
-  /** Respawns the active tab with `--continue`: straight back into its last session. */
+  /** Respawns the active tab straight back into its last session. */
   public continueActiveTerminal(): void {
     const activeId = this.stateManager.getActiveId();
     if (activeId) this.exitRecovery.delete(activeId);
-    this.respawnActive(['--continue']);
+    this.respawnActive(this.sessionArgs(activeId)?.continue ?? []);
+  }
+
+  /** How the tab's own CLI reopens earlier work, or undefined where it cannot. */
+  private sessionArgs(terminalId: string | undefined): EngineSpec['session'] {
+    const engine = terminalId ? this.stateManager.get(terminalId)?.engine : undefined;
+    return ENGINES[engine ?? 'claude'].session;
   }
 
   /**
@@ -1390,30 +1386,31 @@ export class ClaudeTerminalViewProvider
     this.ptyManager.kill(terminalId);
     this.forgetLive(terminalId);
 
-    // The tab keeps its own engine: a restart on an OpenCode tab must come back as
-    // OpenCode, not silently fall back to the configured Claude command. Resume/continue
-    // flags are Claude-specific, so they only apply to Claude tabs.
+    // The tab keeps its own engine: a restart on an OpenCode or Codex tab must come back as that,
+    // not silently fall back to the configured Claude command. `extraArgs` come from the same
+    // engine's entry in ENGINES, so they are always the tab's own.
     const instance = this.stateManager.get(terminalId);
     const engine = instance?.engine ?? 'claude';
     const config = this.engineConfig(engine);
     const cwd = instance?.cwd;
     const spawnConfig =
-      engine === 'claude' && extraArgs.length > 0
-        ? { ...config, args: [...config.args, ...extraArgs] }
-        : config;
+      extraArgs.length > 0 ? { ...config, args: [...config.args, ...extraArgs] } : config;
     this.ptyManager.spawn(terminalId, spawnConfig, this.lastCols, this.lastRows, cwd);
     this.ptySizes.set(terminalId, { cols: this.lastCols, rows: this.lastRows });
     this.registerPresence(terminalId);
   }
 
   /**
-   * The effective command for an engine. OpenCode tabs run the configured OpenCode command
-   * (default `opencode`) with no Claude-specific args; Claude tabs use `command` + `args`.
+   * The effective command for an engine. OpenCode and Codex tabs run their own configured command
+   * with no Claude-specific args; Claude tabs use `command` + `args`.
    */
   private engineConfig(engine: Engine): TerminalConfig {
     const config = this.configManager.getConfig();
     if (engine === 'opencode') {
       return { ...config, command: config.opencodeCommand, args: [] };
+    }
+    if (engine === 'codex') {
+      return { ...config, command: config.codexCommand, args: [] };
     }
     return config;
   }
@@ -1538,7 +1535,7 @@ export class ClaudeTerminalViewProvider
   }
 
   private sendInitialStatusLine(terminalId: string, cwd: string | undefined): void {
-    // Only Claude tabs have a status line; an OpenCode tab must not inherit a stale
+    // Only Claude tabs have a status line; a tab of another CLI must not inherit a stale
     // remembered snapshot from a previous Claude session in the same directory.
     if (this.stateManager.get(terminalId)?.engine !== 'claude') {
       return;
@@ -1561,7 +1558,7 @@ export class ClaudeTerminalViewProvider
   }
 
   private getAccentColor(engine: Engine): string {
-    return ENGINE_ACCENT_COLORS[engine];
+    return ENGINES[engine].accentColor;
   }
 
   private postMessage(message: ExtensionMessage): void {
@@ -1636,7 +1633,7 @@ export class ClaudeTerminalViewProvider
       if (
         typeof g.cwd !== 'string' ||
         typeof g.name !== 'string' ||
-        (g.engine !== 'claude' && g.engine !== 'opencode') ||
+        !isEngine(g.engine) ||
         typeof g.terminalCount !== 'number' ||
         !Number.isInteger(g.terminalCount) ||
         g.terminalCount < 1

@@ -2,6 +2,7 @@ import { Terminal, type ILinkProvider, type ILink, type ITerminalOptions } from 
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import type {
+  Engine,
   VSCodeAPI,
   WebviewIncomingMessage,
   WebviewOutgoingMessage,
@@ -24,6 +25,13 @@ import {
   tickShellChip,
   tickSilence
 } from './shellChip';
+
+/** Mirrors the labels in `ENGINES` (src/types.ts); the two bundles share no module. */
+const ENGINE_LABELS: Record<Engine, string> = {
+  claude: 'Claude',
+  opencode: 'OpenCode',
+  codex: 'Codex'
+};
 
 // File path link provider for terminal
 class FileLinkProvider implements ILinkProvider {
@@ -1706,7 +1714,7 @@ class WebviewContext {
   /** Caret of the draft, so a restored field continues where the typing was, not selected whole. */
   private renameSelection: [number, number] | null = null;
   /** The active group's CLI, so the inner `+` can say which one it will open. */
-  private activeGroupEngine: 'claude' | 'opencode' = 'claude';
+  private activeGroupEngine: Engine = 'claude';
   private readonly terminalsContainer: HTMLElement;
   private static readonly IS_MAC = navigator.userAgent.includes('Mac');
   private readonly statusLine: StatusLineView;
@@ -2317,7 +2325,7 @@ class WebviewContext {
       }
     };
     // The directory is the point of a group, so it belongs in the tooltip.
-    const engineLabel = group.engine === 'opencode' ? 'OpenCode' : 'Claude';
+    const engineLabel = ENGINE_LABELS[group.engine];
     const count = `${String(group.terminalCount)} terminal${group.terminalCount === 1 ? '' : 's'}`;
     element.dataset.tooltip = `${group.name} — ${engineLabel} — ${count} — ${group.cwd}`;
 
@@ -2408,7 +2416,7 @@ class WebviewContext {
     };
     // Show the engine and the working directory: Claude Code keeps its session history per
     // directory, so a tab in an unexpected folder shows an unexpected /resume list.
-    const engineLabel = tab.engine === 'opencode' ? 'OpenCode' : 'Claude';
+    const engineLabel = ENGINE_LABELS[tab.engine];
     tabElement.dataset.tooltip = tab.cwd
       ? `${tab.name} — ${engineLabel} — ${tab.cwd}`
       : `${tab.name} — ${engineLabel}`;
@@ -2465,7 +2473,7 @@ class WebviewContext {
   }
 
   private newTerminalTooltip(): string {
-    const label = this.activeGroupEngine === 'opencode' ? 'OpenCode' : 'Claude';
+    const label = ENGINE_LABELS[this.activeGroupEngine];
     return `New ${label} Terminal (Cmd+Shift+\`)`;
   }
 

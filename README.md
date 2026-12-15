@@ -11,7 +11,7 @@ This README is the user-facing description of what the panel does and how to con
 build recipe, package contents, architecture and the machine-specific setup live in
 [`README.local.md`](README.local.md); tool quirks and dead ends in [`LEARNINGS.md`](LEARNINGS.md).
 
-Run **Claude Code** and **OpenCode** directly from VS Code's secondary sidebar, in one panel, with
+Run **Claude Code**, **OpenCode** and **Codex** directly from VS Code's secondary sidebar, in one panel, with
 tabs that remember which engine they belong to.
 
 ![Claude Terminal Panel Screenshot](media/screenshot_2.png)
@@ -20,16 +20,17 @@ tabs that remember which engine they belong to.
 
 - **Dedicated sidebar terminal** — run a CLI coding assistant in the secondary sidebar, always at
   hand while you code.
-- **Two engines in one panel** — the `+` button and `New Terminal Tab` ask **Claude Code** or
-  **OpenCode** before spawning; each tab remembers its engine.
-- **Per-engine accent colours** — a Claude tab is Anthropic orange, an OpenCode tab violet, so the
-  current engine reads at a glance.
+- **Three engines in one panel** — the `+` button and `New Terminal Tab` ask **Claude Code**,
+  **OpenCode** or **Codex** before spawning; each tab remembers its engine.
+- **Per-engine accent colours** — a Claude tab is Anthropic orange, an OpenCode tab violet, a Codex tab
+  green, so the current engine reads at a glance.
 - **Multi-tab sessions** — several terminals at once, with keyboard shortcuts to hop between them.
 - **Native status line** (Claude tabs) — model, effort, context usage, rate limits and working
   directory rendered at the bottom edge as a real row instead of text in the scrollback.
 - **Context threshold** — click the context ring in the status line to set the percentage; past
   it the ring turns red and warns once, offering `/clear` in that tab.
-- **Resume and continue in place** — restart the active tab with `--resume` / `--continue` without
+- **Resume and continue in place** — restart the active tab on its CLI's own session list
+  (`claude --resume`, `codex resume`) or last session without
   piling up new tabs, in the tab's own directory.
 - **Editor context** — the open file sits above the status line; one click (or a shortcut) puts
   the **selected code** into the prompt, `@path` only when nothing is selected.
@@ -45,7 +46,7 @@ tabs that remember which engine they belong to.
 ## Requirements
 
 - **VS Code** 1.106 or higher.
-- **An AI CLI tool** on your system — `claude` and/or `opencode` (see below).
+- **An AI CLI tool** on your system — `claude`, `opencode` and/or `codex` (see below).
 - **Node.js** for building from source only. The runtime needs no rebuild: `node-pty` 1.1.0 is
   N-API and therefore ABI-independent.
 
@@ -55,16 +56,18 @@ tabs that remember which engine they belong to.
 | ----------- | ---------- | ------------------------------------------ |
 | Claude Code | `claude`   | `npm install -g @anthropic-ai/claude-code` |
 | OpenCode    | `opencode` | `brew install opencode-ai/tap/opencode`    |
+| Codex       | `codex`    | `npm install -g @openai/codex`             |
 
-Both engines share the panel's terminal behaviour — PTY spawning, multi-tab sessions, prompt
-notifications, custom-command tabs. The engineered extras — native status line, `--resume` /
-`--continue`, editor context — are Claude-specific; OpenCode tabs get the engine accent and live
-light/dark theme switching instead.
+All engines share the panel's terminal behaviour — PTY spawning, multi-tab sessions, prompt
+notifications, custom-command tabs. The native status line is
+Claude-specific. Resume and Continue work for Claude and Codex; OpenCode keeps its sessions under
+`/sessions` and gets live light/dark theme switching.
 
 ## Usage
 
 1. **Open the panel** — click the terminal icon in the secondary sidebar.
-2. **Start an engine** — the `+` button (or ``Cmd+Shift+` ``) asks **Claude Code** or **OpenCode**,
+2. **Start an engine** — the `+` button (or ``Cmd+Shift+` ``) asks **Claude Code**, **OpenCode** or
+   **Codex**,
    then spawns the tab. The very first tab in an empty panel spawns the configured engine directly.
 3. **Interact** — prompt your assistant straight in the terminal.
 4. **Add another** — `+` again, or open a custom-command tab from the CLI icon button.
@@ -77,10 +80,10 @@ light/dark theme switching instead.
 | `Claude Terminal: New Terminal`                         | Open a terminal in the current tab group                 |
 | `Claude Terminal: New Terminal Tab`                     | Ask which engine and directory, then open a tab group    |
 | `Claude Terminal: Close Terminal Tab`                   | Close the current tab group with all its terminals       |
-| `Claude Terminal: Resume Session in Current Tab…`       | Restart tab with `--resume`, pick a session (Claude)     |
-| `Claude Terminal: Continue Last Session in Current Tab` | Restart tab with `--continue` (Claude)                   |
-| `Claude Terminal: New Terminal (Resume Session…)`       | Open extra terminal with `--resume` (Claude)             |
-| `Claude Terminal: New Terminal (Continue Last Session)` | Open extra terminal with `--continue` (Claude)           |
+| `Claude Terminal: Resume Session in Current Tab…`       | Restart tab on its session list (Claude, Codex)          |
+| `Claude Terminal: Continue Last Session in Current Tab` | Restart tab in its last session (Claude, Codex)          |
+| `Claude Terminal: New Terminal (Resume Session…)`       | Open extra terminal on the session list (Claude, Codex)  |
+| `Claude Terminal: New Terminal (Continue Last Session)` | Open extra terminal in the last session (Claude, Codex)  |
 | `Claude Terminal: Close Terminal`                       | Close the current terminal                               |
 | `Claude Terminal: Next Terminal`                        | Switch to the next terminal in the group                 |
 | `Claude Terminal: Previous Terminal`                    | Switch to the previous terminal in the group             |
@@ -111,6 +114,7 @@ Set via VS Code Settings (`Cmd+,` / `Ctrl+,`):
 | ---------------------------------------- | ------- | ------------ | ----------------------------------------------------------------------------- |
 | `claudeTerminal.command`                 | string  | `"claude"`   | Command run when a Claude tab spawns                                          |
 | `claudeTerminal.opencodeCommand`         | string  | `"opencode"` | Command run by an OpenCode tab picked from the new-tab menu                   |
+| `claudeTerminal.codexCommand`            | string  | `"codex"`    | Command run by a Codex tab picked from the new-tab menu                       |
 | `claudeTerminal.args`                    | array   | `[]`         | Extra arguments for the configured command                                    |
 | `claudeTerminal.autoRun`                 | boolean | `true`       | Run the command when the tab opens                                            |
 | `claudeTerminal.shell`                   | string  | `""`         | Custom shell (empty = system default; used when `directMode` is off)          |

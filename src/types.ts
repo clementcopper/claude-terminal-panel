@@ -24,27 +24,63 @@ export interface INodePty {
 }
 
 /**
- * The CLI agent a tab runs. Claude Code is the default; OpenCode is the alternative
- * the user picks when opening a new tab. Session flags and the status line are
- * Claude-specific.
+ * The CLI agent a tab runs. Claude Code is the default; the others are picked when a tab group
+ * is opened. The panel's status line is Claude-specific.
  */
-export type Engine = 'claude' | 'opencode';
+export type Engine = 'claude' | 'opencode' | 'codex';
+
+/** What tells one CLI from another in the panel. A new engine is one entry here. */
+export interface EngineSpec {
+  /** Tab names and tooltips. */
+  label: string;
+  /** The entry in the new-tab menu, codicon included. */
+  menuLabel: string;
+  /** The accent line of the tab and its group. */
+  accentColor: string;
+  /**
+   * Arguments that reopen earlier work from the tab's own directory, appended to the configured
+   * ones. Absent where the CLI has no such start: OpenCode keeps its sessions under `/sessions`.
+   */
+  session?: { resume: string[]; continue: string[] };
+}
 
 /**
- * The accent line colour for a tab, keyed by engine. Claude Code uses Anthropic's orange;
- * OpenCode uses the accent purple of its terminal UI (the opencode.ai logo itself is
- * monochrome, so the violet is the one its TUI draws).
+ * Claude Code uses Anthropic's orange; OpenCode the accent purple of its terminal UI (the
+ * opencode.ai logo itself is monochrome); Codex the green OpenAI used for ChatGPT.
  */
-export const ENGINE_ACCENT_COLORS: Record<Engine, string> = {
-  claude: '#d97757',
-  opencode: '#9d7cd8'
+export const ENGINES: Record<Engine, EngineSpec> = {
+  claude: {
+    label: 'Claude',
+    menuLabel: '$(comment-discussion) Claude Code',
+    accentColor: '#d97757',
+    session: { resume: ['--resume'], continue: ['--continue'] }
+  },
+  opencode: {
+    label: 'OpenCode',
+    menuLabel: '$(terminal-bash) OpenCode',
+    accentColor: '#9d7cd8'
+  },
+  codex: {
+    label: 'Codex',
+    menuLabel: '$(code) Codex',
+    accentColor: '#10a37f',
+    // Subcommands, not flags; `--last` stays within the working directory unless `--all` is given
+    session: { resume: ['resume'], continue: ['resume', '--last'] }
+  }
 };
+
+/** For values off disk. `hasOwn`, or a stored "constructor" would pass as an engine. */
+export function isEngine(value: unknown): value is Engine {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(ENGINES, value);
+}
 
 // Configuration
 export interface TerminalConfig {
   command: string;
   /** Command for an OpenCode tab; what `+` → OpenCode spawns. */
   opencodeCommand: string;
+  /** Command for a Codex tab; what `+` → Codex spawns. */
+  codexCommand: string;
   args: string[];
   autoRun: boolean;
   shell: string;

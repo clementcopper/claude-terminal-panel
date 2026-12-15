@@ -77,21 +77,21 @@ there is nothing to bundle. A Linux binary in the archive does no harm on macOS,
 
 ## Differences from upstream
 
-| Area                 | Change                                                                                                                                                                                                                                                  |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tab levels           | two: Claude Terminal tabs (groups) in a horizontal bar above the terminal, each holding its own terminal tabs in the vertical bar on the right. A group owns a working directory and its terminals inherit it — see below                               |
-| Status line          | Claude's status data rendered natively at the bottom edge instead of as text in the scrollback; `claudeTerminal.statusLine` switches it off                                                                                                             |
-| Title bar            | `Resume Session in Current Tab…` and `Continue Last Session in Current Tab` respawn the **active** tab with `--resume` / `--continue`, in the tab's own directory                                                                                       |
-| Commands             | `New Terminal Tab (Resume Session…)` and `(Continue Last Session)` do the same in an **additional** tab; Command Palette only                                                                                                                           |
-| Tab tooltip          | shows the working directory, because Claude Code stores session history per directory                                                                                                                                                                   |
-| Engine choice        | asked once per tab group (**Claude Code** or **OpenCode**), never per terminal; a group runs one CLI and every tab in it remembers that engine for restart/resume/continue; Claude-only session flags and the status line are skipped for OpenCode tabs |
-| Editor row           | the open file sits above the status line with its selected range; clicking it puts the **selected code** into the prompt, `@path` only when nothing is selected                                                                                         |
-| `claudeTerminal.cwd` | fixed working directory independent of the open folder, `~` allowed                                                                                                                                                                                     |
-| File links           | paths outside the workspace and the terminal's cwd ask before opening                                                                                                                                                                                   |
-| Icons                | SF Symbols at SF Pro Medium instead of codicons, in the theme's own grey; regenerate with `scripts/render-icons.sh` — see below                                                                                                                         |
-| Locale               | the PTY gets `LANG=en_US.UTF-8` when VS Code carries no locale, or Claude Code's copy (`pbcopy`) turns umlauts into Mac Roman garbage                                                                                                                   |
-| Nonce                | `crypto.randomBytes` instead of `Math.random`                                                                                                                                                                                                           |
-| Build chain          | no `@electron/rebuild`, no `node-abi`, no `postinstall`                                                                                                                                                                                                 |
+| Area                 | Change                                                                                                                                                                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tab levels           | two: Claude Terminal tabs (groups) in a horizontal bar above the terminal, each holding its own terminal tabs in the vertical bar on the right. A group owns a working directory and its terminals inherit it — see below                                                                              |
+| Status line          | Claude's status data rendered natively at the bottom edge instead of as text in the scrollback; `claudeTerminal.statusLine` switches it off                                                                                                                                                            |
+| Title bar            | `Resume Session in Current Tab…` and `Continue Last Session in Current Tab` respawn the **active** tab with `--resume` / `--continue`, in the tab's own directory                                                                                                                                      |
+| Commands             | `New Terminal Tab (Resume Session…)` and `(Continue Last Session)` do the same in an **additional** tab; Command Palette only                                                                                                                                                                          |
+| Tab tooltip          | shows the working directory, because Claude Code stores session history per directory                                                                                                                                                                                                                  |
+| Engine choice        | asked once per tab group (**Claude Code**, **OpenCode** or **Codex**), never per terminal; a group runs one CLI and every tab in it remembers that engine for restart/resume/continue; each CLI's name, accent and session arguments sit in `ENGINES` (`src/types.ts`); the status line is Claude-only |
+| Editor row           | the open file sits above the status line with its selected range; clicking it puts the **selected code** into the prompt, `@path` only when nothing is selected                                                                                                                                        |
+| `claudeTerminal.cwd` | fixed working directory independent of the open folder, `~` allowed                                                                                                                                                                                                                                    |
+| File links           | paths outside the workspace and the terminal's cwd ask before opening                                                                                                                                                                                                                                  |
+| Icons                | SF Symbols at SF Pro Medium instead of codicons, in the theme's own grey; regenerate with `scripts/render-icons.sh` — see below                                                                                                                                                                        |
+| Locale               | the PTY gets `LANG=en_US.UTF-8` when VS Code carries no locale, or Claude Code's copy (`pbcopy`) turns umlauts into Mac Roman garbage                                                                                                                                                                  |
+| Nonce                | `crypto.randomBytes` instead of `Math.random`                                                                                                                                                                                                                                                          |
+| Build chain          | no `@electron/rebuild`, no `node-abi`, no `postinstall`                                                                                                                                                                                                                                                |
 
 ## Tab groups
 
@@ -110,21 +110,22 @@ carries no `max-width` and no ellipsis, so a long folder name simply makes the b
 with the `+` pinned to its right edge. The rename field grows with what is typed for the same
 reason.
 
-The CLI shows as colour instead — `#d97757` for Claude, `#9d7cd8` for OpenCode, the same two
+The CLI shows as colour instead — `#d97757` for Claude, `#9d7cd8` for OpenCode, `#10a37f` for Codex, the same
 accents the inner tabs use, on a 2px bar along the group tab's bottom edge (the inner tabs already
 own the left edge). The bar is a `::after` pseudo-element fed by a
 `--group-accent` custom property rather than a border, because the inactive state dims it to 0.45:
 `opacity` on the tab itself would take the name and the waiting-for-input pill down with it. The
 **A group runs one CLI.** The engine is chosen once, when the group is created, and the `+` in the
-terminal bar opens another terminal of that same CLI without asking again — so Claude tabs only sit
-in Claude groups and OpenCode tabs in OpenCode groups, and the group's name and accent describe
+terminal bar opens another terminal of that same CLI without asking again — so a tab
+only ever sits in a group of its own CLI, and the group's name and accent describe
 every terminal in it rather than just the first. The `+` tooltip names the CLI it will open.
-`New Terminal (Resume Session…)` and `(Continue Last Session)` are refused in an OpenCode group,
-because `--resume` / `--continue` are Claude-only flags and the resulting tab would be a Claude one.
+`New Terminal (Resume Session…)` and `(Continue Last Session)` run the group's own CLI: `claude
+--resume` / `--continue`, `codex resume` / `resume --last`. They are refused in an OpenCode group,
+which has no such start.
 
 There is no way past the rule. `New Terminal with Custom Command` used to be one — it ran whatever
 was typed, so `opencode` in a Claude group produced an OpenCode tab there — and it is gone, along
-with the help parser and path completion it needed. The panel supports these two CLIs and nothing
+with the help parser and path completion it needed. The panel supports the CLIs in `ENGINES` and nothing
 else, so a free-text command line had no remaining job. Per-tab flags go in `claudeTerminal.args`.
 
 **Double-click a group tab to rename it.** The `.group-tab-name` span is swapped for an input in

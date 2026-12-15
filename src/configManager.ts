@@ -23,6 +23,7 @@ export class ConfigManager {
     this.cachedConfig = {
       command: config.get<string>('command', 'claude'),
       opencodeCommand: config.get<string>('opencodeCommand', 'opencode'),
+      codexCommand: config.get<string>('codexCommand', 'codex'),
       args: config.get<string[]>('args', []),
       autoRun: config.get<boolean>('autoRun', true),
       shell: config.get<string>('shell', ''),

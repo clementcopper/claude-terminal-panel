@@ -222,6 +222,11 @@
           "default": "opencode",
           "markdownDescription": "Command used for an OpenCode tab, picked from the new-tab menu. The tab remembers its engine, so restart/resume/continue keep using this."
         },
+        "claudeTerminal.codexCommand": {
+          "type": "string",
+          "default": "codex",
+          "markdownDescription": "Command used for a Codex tab, picked from the new-tab menu. Resume and Continue run it as `codex resume` and `codex resume --last`."
+        },
         "claudeTerminal.args": {
           "type": "array",
           "items": {
@@ -327,7 +332,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p media/tsconfig.json",
     "typecheck:mod": "node scripts/typecheck-mod.js",
     "test:mod": "claude plugin validate resources/mods/panel-bridge && claude plugin test resources/mods/panel-bridge",
-    "probe": "node scripts/probes/presence-prune.js && node scripts/probes/statusline-cache.js && node scripts/probes/clipboard-paste.js && node scripts/probes/model-week.js && node scripts/probes/live-merge.js && node scripts/probes/resize-settle.js && node scripts/probes/reflow-anchor.js && node scripts/probes/file-link-wrap.js && node scripts/probes/activity-prompt.js && node scripts/probes/progress-list.js && node scripts/probes/progress-chip.js && node scripts/probes/shell-watcher.js && node scripts/probes/shell-chip.js",
+    "probe": "node scripts/probes/presence-prune.js && node scripts/probes/statusline-cache.js && node scripts/probes/clipboard-paste.js && node scripts/probes/model-week.js && node scripts/probes/live-merge.js && node scripts/probes/resize-settle.js && node scripts/probes/reflow-anchor.js && node scripts/probes/file-link-wrap.js && node scripts/probes/activity-prompt.js && node scripts/probes/progress-list.js && node scripts/probes/progress-chip.js && node scripts/probes/shell-watcher.js && node scripts/probes/shell-chip.js && node scripts/probes/engine-sessions.js",
     "probe:ui": "/usr/local/opt/python@3.9/bin/python3.9 scripts/probes/tab-bar.py && /usr/local/opt/python@3.9/bin/python3.9 scripts/probes/paste-webview.py",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

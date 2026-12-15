@@ -1,6 +1,6 @@
 import * as nodePath from 'path';
 import type { TerminalInstance, TerminalGroup, TabInfo, GroupInfo, Engine } from './types';
-import { ENGINE_ACCENT_COLORS } from './types';
+import { ENGINES } from './types';
 
 /**
  * Manages terminal instance state including active terminal tracking.
@@ -35,7 +35,7 @@ export class TerminalStateManager {
    */
   private defaultGroupName(cwd: string, engine: Engine): string {
     const base = nodePath.basename(cwd).trim();
-    return base.length > 0 ? base : engine === 'claude' ? 'Claude' : 'OpenCode';
+    return base.length > 0 ? base : ENGINES[engine].label;
   }
 
   /**
@@ -115,8 +115,7 @@ export class TerminalStateManager {
    */
   generateName(engine: Engine): string {
     this.terminalCounter++;
-    const label = engine === 'claude' ? 'Claude' : 'OpenCode';
-    return `${label} ${String(this.terminalCounter)}`;
+    return `${ENGINES[engine].label} ${String(this.terminalCounter)}`;
   }
 
   /**
@@ -240,7 +239,7 @@ export class TerminalStateManager {
       id: t.id,
       name: t.name,
       isActive: t.isActive,
-      accentColor: ENGINE_ACCENT_COLORS[t.engine],
+      accentColor: ENGINES[t.engine].accentColor,
       isWaitingForInput: t.isWaitingForInput,
       cwd: t.cwd,
       engine: t.engine
@@ -261,7 +260,7 @@ export class TerminalStateManager {
         (tid) => this.terminals.get(tid)?.isWaitingForInput === true
       ),
       engine: g.engine,
-      accentColor: ENGINE_ACCENT_COLORS[g.engine]
+      accentColor: ENGINES[g.engine].accentColor
     }));
   }
 }

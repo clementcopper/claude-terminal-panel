@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Codex as a third CLI.** The `+` of the group bar offers Codex next to Claude Code and OpenCode,
+  with its own accent (`#10a37f`) and `claudeTerminal.codexCommand`. Resume and Continue, in place
+  or in an extra tab, run `codex resume` and `codex resume --last`. Name, accent and session
+  arguments of every CLI now sit in one table, `ENGINES` in `src/types.ts`. `npm run probe` gains
+  `engine-sessions.js`.
+
 - **The status row is live inside a turn.** A Claude Code mod (`resources/mods/panel-bridge/`,
   loaded through `CLAUDE_CODE_PLUGIN_DIRS`) writes `<tab id>.live.json` on every model request,
   tool call and state change; the watcher merges it over the producer's file. The Ctx ring moves
