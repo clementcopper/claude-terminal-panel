@@ -429,6 +429,20 @@ code 129]` (128 + SIGHUP, der Kill selbst) in der frisch gestarteten Sitzung —
   daneben hatte sie nie bekommen. Wo eine Regel für ein Element gilt, das Geschwister hat, die
   Geschwister mitprüfen.
 
+## Codex in the panel
+
+- **Codex starts a shared background server on its own, and it outlives the tab** (15.12.2026, 0.177.4). One `codex`
+  in a PTY left `codex app-server --listen unix:// --managed-daemon` and a `daemon pid-update-loop` running after the
+  TUI had exited, each with parent 1. In the panel a closed tab could work on, and hooks would see the environment of
+  whichever tab started the server, not `MY_TAB_ID` of their own. `--no-daemon` gives one process per tab; measured for
+  `resume` and `resume --last`: nothing left over. It sits in `ENGINES.codex.baseArgs`. `codex app-server daemon stop`
+  ends the server but not the updater.
+- **Cancelling Codex's session list is not an error.** Esc opens a new session, Ctrl+C exits with 0, so the recovery
+  plan Claude's picker needs (exit 1) is armed for Claude only.
+- **`codex sandbox -P <profile> -C <dir> -- <cmd>` tests a permission profile without a login or tokens.** A folder
+  denied in the profile opens again when it is the working directory, because the workspace root is the more specific
+  entry; a deny at the same path or a `**/*.ext` glob holds there too.
+
 ## OpenCode-Startzeit
 
 - **OpenCodes Wartezeit steckt im Server, nicht im TUI — aber ein warmer Server holt sie kaum

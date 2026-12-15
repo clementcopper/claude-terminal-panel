@@ -113,7 +113,7 @@ async function open(engine) {
 (async () => {
   const expected = {
     claude: ['claude', 'claude --resume', 'claude --continue'],
-    codex: ['codex', 'codex resume', 'codex resume --last'],
+    codex: ['codex --no-daemon', 'codex --no-daemon resume', 'codex --no-daemon resume --last'],
     // No start flag for earlier work: both commands stay a plain restart
     opencode: ['opencode', 'opencode', 'opencode']
   };
@@ -139,10 +139,16 @@ async function open(engine) {
       );
     } else {
       check(`${engine}: a new tab on the session list`, lastSpawn(), lines[1]);
-      // A cancelled picker exits with 1; the tab goes on with a plain session
-      globalThis.__spawns[globalThis.__spawns.length - 1].pty.exit({ exitCode: 1 });
+      // Claude's cancelled picker exits with 1 and the tab goes on with a plain session. Codex
+      // leaves its own with 0 or opens a new session itself, so a 1 there is a real crash.
+      const started = globalThis.__spawns.length;
+      globalThis.__spawns[started - 1].pty.exit({ exitCode: 1 });
       await new Promise((resolve) => setTimeout(resolve, 600));
-      check(`${engine}: picker cancelled, plain session`, lastSpawn(), lines[0]);
+      if (engine === 'claude') {
+        check('claude: picker cancelled, plain session', lastSpawn(), lines[0]);
+      } else {
+        check(`${engine}: exit 1 starts nothing by itself`, globalThis.__spawns.length, started);
+      }
     }
   }
   fs.rmSync(scratch, { recursive: true, force: true });

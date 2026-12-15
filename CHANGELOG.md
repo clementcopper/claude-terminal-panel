@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Codex as a third CLI.** The `+` of the group bar offers Codex next to Claude Code and OpenCode,
   with its own accent (`#10a37f`) and `claudeTerminal.codexCommand`. Resume and Continue, in place
-  or in an extra tab, run `codex resume` and `codex resume --last`. Name, accent and session
+  or in an extra tab, run `codex resume` and `codex resume --last`. Codex always gets
+  `--no-daemon`, so it ends with its tab. Name, accent and session
   arguments of every CLI now sit in one table, `ENGINES` in `src/types.ts`. `npm run probe` gains
   `engine-sessions.js`.
 

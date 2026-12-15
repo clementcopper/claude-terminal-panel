@@ -1162,7 +1162,7 @@ export class ClaudeTerminalViewProvider
     });
     // Cancelling the picker in a tab that was opened for it leaves nothing to go back to — the tab
     // is new. It carries on with a plain session rather than dying on `[Process exited with code 1]`.
-    if (id && mode === 'resume') {
+    if (id && mode === 'resume' && session.cancelExitsWithError) {
       this.exitRecovery.set(id, [
         { args: [], note: '[Resume cancelled — starting a new session]' }
       ]);
@@ -1315,8 +1315,10 @@ export class ClaudeTerminalViewProvider
   public resumeActiveTerminal(): void {
     const activeId = this.stateManager.getActiveId();
     const session = this.sessionArgs(activeId);
-    // Without a picker (OpenCode) the resume is a plain restart with nothing to recover from.
-    if (activeId && session) {
+    // OpenCode has no picker and Codex leaves its own cleanly; only Claude's needs the way back. A
+    // plan left over from an earlier resume would otherwise answer some later crash.
+    if (activeId) this.exitRecovery.delete(activeId);
+    if (activeId && session?.cancelExitsWithError) {
       this.exitRecovery.set(activeId, [
         { args: session.continue, note: "[Resume cancelled — reopening the tab's last session]" },
         { args: [], note: '[No session to return to — starting a new one]' }
@@ -1410,7 +1412,7 @@ export class ClaudeTerminalViewProvider
       return { ...config, command: config.opencodeCommand, args: [] };
     }
     if (engine === 'codex') {
-      return { ...config, command: config.codexCommand, args: [] };
+      return { ...config, command: config.codexCommand, args: ENGINES.codex.baseArgs ?? [] };
     }
     return config;
   }

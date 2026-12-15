@@ -41,7 +41,14 @@ export interface EngineSpec {
    * Arguments that reopen earlier work from the tab's own directory, appended to the configured
    * ones. Absent where the CLI has no such start: OpenCode keeps its sessions under `/sessions`.
    */
-  session?: { resume: string[]; continue: string[] };
+  session?: {
+    resume: string[];
+    continue: string[];
+    /** Cancelling the session list ends the process with code 1, so the panel reopens the tab. */
+    cancelExitsWithError?: boolean;
+  };
+  /** Always passed, ahead of everything else. */
+  baseArgs?: string[];
 }
 
 /**
@@ -53,7 +60,7 @@ export const ENGINES: Record<Engine, EngineSpec> = {
     label: 'Claude',
     menuLabel: '$(comment-discussion) Claude Code',
     accentColor: '#d97757',
-    session: { resume: ['--resume'], continue: ['--continue'] }
+    session: { resume: ['--resume'], continue: ['--continue'], cancelExitsWithError: true }
   },
   opencode: {
     label: 'OpenCode',
@@ -64,7 +71,12 @@ export const ENGINES: Record<Engine, EngineSpec> = {
     label: 'Codex',
     menuLabel: '$(code) Codex',
     accentColor: '#10a37f',
-    // Subcommands, not flags; `--last` stays within the working directory unless `--all` is given
+    // Without it the first Codex starts a shared background server plus updater that outlive the
+    // tab (measured, 0.177.4): a closed tab could work on, and the tab's environment would be
+    // that of whichever tab came first.
+    baseArgs: ['--no-daemon'],
+    // Subcommands, not flags; `--last` stays within the working directory unless `--all` is given.
+    // Cancelling the list needs no recovery: Esc opens a new session, Ctrl+C exits with 0.
     session: { resume: ['resume'], continue: ['resume', '--last'] }
   }
 };
