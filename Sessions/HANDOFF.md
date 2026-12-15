@@ -1,33 +1,40 @@
-# Handoff — 2026-12-04 15:41
+# Handoff — 2026-12-15 10:46
 
 Arbeitsverzeichnis: /Users/danielmartin/claude-terminal-panel
 
 ## Stand
 
-Prozessmonitor zeigt Stille: Ein laufender Aufruf schreibt nach 10 s ohne Ausgabe grau `no output for m:ss`
-hinter den Cursor (`SILENCE_AFTER_MS` in `media/shellChip.ts`), im eigenen Chip und in der Ausgabe einer
-Fortschrittsliste. Der Host schickt `lastOutputAt` = mtime der Ausgabedatei, damit ein Fenster-Reload alte
-Stille nicht als frisch zeigt. Der Blockcursor ist jetzt ein ASCII-Spinner `| / - \` (CSS `@keyframes
-shell-spin`). Gebaut, installiert, von Daniel im Panel gesehen: „gefällt mir“. Alle 13 Proben grün.
-HEAD: d44c4ab
+Codex läuft als dritte CLI neben Claude Code und OpenCode im Panel (Etappe 1 von 3). Daniel hat den Tab getestet:
+„Codex funktioniert“. Danach kam auf seinen Wunsch die Statuszeile für Codex-Tabs dazu (`src/codexStatus.ts`):
+Modell, Effort, Kontextring, Limit, Ordner. Mit echtem Codex im Terminal geprüft, gebaut und installiert; im Panel
+hat Daniel sie noch nicht gesehen. Codex 0.177.4 liegt in `~/.local/bin`, Anmeldung steht, Konto im Free-Plan.
+HEAD: 21ad2b1
+
+## Mitten drin
+
+- `designdone-termin`: neue Dateien `opencode.json` und `.codex/rules/claude-denies.rules` (Sperren für OpenCode und
+  Codex). Die Codex-Regeln laden erst, wenn Daniel das Projekt beim ersten Codex-Start als vertrauenswürdig bestätigt.
 
 ## Nächster Schritt
 
-Nichts offen aus diesem Auftrag. Neue Arbeit nach Daniels Wunsch; zum Nachprüfen: `npm run probe`.
+Daniel nach dem Neuladen fragen, ob die Zeile im Codex-Tab passt, ob das Grün `#10a37f` bleibt und ob Codex bei
+Hell/Dunkel lesbar bleibt. Danach `~/.claude/handoff/Codex-Auftrag.md` schreiben, Inhalt aus
+`Sessions/Codex-Auftrag.md` § Etappe 2. Nur der Auftrag, gebaut wird in der CTO-Session.
 
 ## Schon probiert, geht nicht
 
-- Proben auf die exakte Sekunde (`no output for 10 s`): fallen um die Probenzeit daneben; auf Anstieg prüfen.
-- `sleep` in einer CDP-Probe, während ein `setInterval` zählen soll: der Takt läuft headless ohne
-  angeforderte Frames nicht; währenddessen `Page.captureScreenshot` alle 300 ms (`.claude/rules/probes.md`).
+- `codex` ohne `--no-daemon`: startet einen Hintergrunddienst samt Updater, der den Tab überlebt.
+- Text und Enter in einem Schreibvorgang an Codex: gilt als Einfügen, wird nicht abgeschickt (`submitLine`).
+- Neue Sitzung nach `/clear` an der Datei erkennen: sie entsteht erst mit dem nächsten Prompt; die Sperrdatei zählt.
+- Codex-Zahlen über `StatusLineWatcher`: würde OpenAI-Limits in Claudes Ringe mischen.
+- OpenCode-Doku beschreibt V2 (`permissions`); installiert ist 1.18.25 mit V1 (`permission`).
 
 ## Was Daniel entschieden hat
 
-- Schwelle 10 s bleibt; Spinner in Cursorfarbe, 480 ms je Umlauf.
-- UI-Text englisch (`no output for …`), wie die Projektregel.
+- Nachrichten zwischen Claude, Codex und OpenCode nur auf seine Anweisung, Verhalten wie `SendMessage`, Halt nach 6.
+- Sperren für Claude gelten auch für Codex und OpenCode.
 
 ## Erledigt und vom Tisch
 
-- `Sessions/Stille-Auftrag.md`: auf Daniels Wunsch in den Papierkorb (dort zurücklegbar).
-- Stille im zugeklappten Chip (z. B. Uhrfarbe): nicht gebaut, nicht gefragt.
-- Der Bruch von `file-link-wrap.js` aus dem Handoff vom 13.11.: heute grün.
+- Startsperre für Codex in privaten Ordnern: will er nicht, Ordner öffnen ist seine Entscheidung.
+- Einzelantwort-Regel und `--dialog` für Nachrichten: verworfen zugunsten des Verhaltens von `SendMessage`.
